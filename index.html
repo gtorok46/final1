@@ -1,0 +1,392 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Probability and Odds Graph</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+            max-width: 900px;
+            width: 90%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-top: 0;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        label {
+            font-weight: bold;
+            color: #555;
+            min-width: 50px;
+        }
+
+        input[type="range"] {
+            width: 250px;
+            height: 8px;
+            border-radius: 5px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .value-display {
+            min-width: 120px;
+            text-align: left;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            gap: 20px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            text-align: center;
+        }
+
+        .stat-box {
+            background: #f5f5f5;
+            padding: 15px 25px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        canvas {
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            display: block;
+            background: white;
+        }
+
+        .canvas-container {
+            display: flex;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 3px;
+        }
+
+        .probability-color {
+            background: #3498db;
+        }
+
+        .odds-color {
+            background: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Probability and Odds Graph</h1>
+        
+        <div class="controls">
+            <div class="slider-container">
+                <label for="pSlider">p (Probability):</label>
+                <input type="range" id="pSlider" min="0" max="1" step="0.01" value="0.5">
+            </div>
+            <div class="value-display">
+                <span id="pValue">0.50</span>
+            </div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-box">
+                <div class="stat-label">Current Probability</div>
+                <div class="stat-value" id="probDisplay">0.50</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Current Odds</div>
+                <div class="stat-value" id="oddsDisplay">1.00</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Odds Ratio</div>
+                <div class="stat-value" id="ratioDisplay">1:1</div>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="graphCanvas" width="800" height="500"></canvas>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color probability-color"></div>
+                <span>Probability (p)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color odds-color"></div>
+                <span>Odds (p/(1-p))</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Minimal interactive probability & odds demo
+        const pSlider = document.getElementById('pSlider');
+        const pValue = document.getElementById('pValue');
+        const probDisplay = document.getElementById('probDisplay');
+        const oddsDisplay = document.getElementById('oddsDisplay');
+        const ratioDisplay = document.getElementById('ratioDisplay');
+        const canvas = document.getElementById('graphCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const MAX_ODDS = 20;
+
+        function update() {
+            const p = parseFloat(pSlider.value);
+            pValue.textContent = p.toFixed(2);
+            probDisplay.textContent = p.toFixed(2);
+
+            const odds = p === 1 ? Infinity : p / (1 - p);
+            oddsDisplay.textContent = odds === Infinity ? '∞' : odds.toFixed(2);
+            ratioDisplay.textContent = odds === Infinity ? '∞:1' : odds.toFixed(2) + ':1';
+
+            draw(p);
+        }
+
+        function draw(currentP) {
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // split canvas into two side-by-side plots
+            const pad = 10;
+            const mid = Math.floor(w / 2);
+
+            // Left plot bounds (probability on x: 0..1)
+            const left1 = 40;
+            const top1 = 10;
+            const right1 = mid - pad;
+            const bottom1 = h - 30;
+            const graphW1 = right1 - left1;
+            const graphH1 = bottom1 - top1;
+
+            // Right plot bounds (odds on x: 0..MAX_ODDS)
+            const left2 = mid + pad;
+            const top2 = 10;
+            const right2 = w - 10;
+            const bottom2 = h - 30;
+            const graphW2 = right2 - left2;
+            const graphH2 = bottom2 - top2;
+
+            // grid for both plots
+            ctx.strokeStyle = '#eee'; ctx.lineWidth = 1;
+            for (let i = 0; i <= 10; i++) {
+                // left vertical grid
+                const x1 = left1 + (i / 10) * graphW1;
+                ctx.beginPath(); ctx.moveTo(x1, top1); ctx.lineTo(x1, bottom1); ctx.stroke();
+                const y1 = bottom1 - (i / 10) * graphH1;
+                ctx.beginPath(); ctx.moveTo(left1, y1); ctx.lineTo(right1, y1); ctx.stroke();
+
+                // right vertical grid (odds ticks)
+                const x2 = left2 + (i / 10) * graphW2;
+                ctx.beginPath(); ctx.moveTo(x2, top2); ctx.lineTo(x2, bottom2); ctx.stroke();
+                const y2 = bottom2 - (i / 10) * graphH2;
+                ctx.beginPath(); ctx.moveTo(left2, y2); ctx.lineTo(right2, y2); ctx.stroke();
+            }
+
+            // axes (dark)
+            ctx.strokeStyle = '#444'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(left1, top1); ctx.lineTo(left1, bottom1); ctx.lineTo(right1, bottom1); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(left2, top2); ctx.lineTo(left2, bottom2); ctx.lineTo(right2, bottom2); ctx.stroke();
+
+            // left plot labels (x: 0..1, y left: 0..1)
+            ctx.fillStyle = '#000'; ctx.font = '12px Arial'; ctx.textAlign = 'center';
+            for (let i = 0; i <= 10; i++) {
+                const x = left1 + (i / 10) * graphW1;
+                const label = (i / 10).toFixed(1);
+                ctx.fillText(label, x, bottom1 + 18);
+            }
+            ctx.textAlign = 'right';
+            for (let i = 0; i <= 10; i++) {
+                const y = bottom1 - (i / 10) * graphH1;
+                const probLabel = (i / 10).toFixed(1);
+                ctx.fillText(probLabel, left1 - 6, y + 4);
+            }
+
+            // right plot labels (x: odds 0..MAX_ODDS, y: p 0..1)
+            ctx.textAlign = 'center';
+            for (let i = 0; i <= 10; i++) {
+                const val = (i / 10) * MAX_ODDS;
+                const x = left2 + (i / 10) * graphW2;
+                ctx.fillText(val.toFixed(0), x, bottom2 + 18);
+            }
+            ctx.textAlign = 'right';
+            for (let i = 0; i <= 10; i++) {
+                const y = bottom2 - (i / 10) * graphH2;
+                const pLab = (i / 10).toFixed(1);
+                ctx.fillText(pLab, left2 - 6, y + 4);
+            }
+
+            // draw probability line on left (p vs p linear)
+            ctx.strokeStyle = '#3498db'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let i = 0; i <= graphW1; i++) {
+                const p = i / graphW1;
+                const x = left1 + i;
+                const y = bottom1 - p * graphH1;
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // odds curve on left (plot odds scaled to graphH1)
+            ctx.strokeStyle = '#e74c3c'; ctx.lineWidth = 2;
+            ctx.beginPath(); let started = false;
+            for (let i = 0; i <= graphW1; i++) {
+                const p = i / graphW1;
+                if (p >= 0.999) continue;
+                const odds = p / (1 - p);
+                if (odds > MAX_ODDS) continue;
+                const x = left1 + i;
+                const y = bottom1 - (odds / MAX_ODDS) * graphH1;
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // right plot: p = o/(1+o) where x is odds (0..MAX_ODDS)
+            ctx.strokeStyle = '#27ae60'; ctx.lineWidth = 2; ctx.beginPath(); started = false;
+            for (let i = 0; i <= graphW2; i++) {
+                const o = (i / graphW2) * MAX_ODDS;
+                const p = o / (1 + o);
+                const x = left2 + i;
+                const y = bottom2 - p * graphH2;
+                if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // add blue diagonal (y = p vs normalized x) to right plot
+            ctx.strokeStyle = '#3498db'; ctx.lineWidth = 2; ctx.beginPath();
+            for (let i = 0; i <= graphW2; i++) {
+                const p = i / graphW2;
+                const x = left2 + i;
+                const y = bottom2 - p * graphH2;
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // draw current points: left plot (p and odds)
+            const px1 = left1 + currentP * graphW1;
+            const py1 = bottom1 - currentP * graphH1;
+            ctx.fillStyle = '#3498db'; ctx.beginPath(); ctx.arc(px1, py1, 5, 0, Math.PI * 2); ctx.fill();
+            if (currentP < 0.999) {
+                const odds = currentP / (1 - currentP);
+                if (odds <= MAX_ODDS) {
+                    const oy1 = bottom1 - (odds / MAX_ODDS) * graphH1;
+                    ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.arc(px1, oy1, 5, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+
+            // draw current point on right plot (odds -> p)
+            const currentOdds = currentP === 1 ? Infinity : currentP / (1 - currentP);
+            if (currentOdds !== Infinity && currentOdds <= MAX_ODDS) {
+                // green dot on the green curve (p = o/(1+o)) at x = currentOdds
+                const px2_green = left2 + (currentOdds / MAX_ODDS) * graphW2;
+                const py2_green = bottom2 - currentP * graphH2; // equals p
+                ctx.fillStyle = '#27ae60'; ctx.beginPath(); ctx.arc(px2_green, py2_green, 5, 0, Math.PI * 2); ctx.fill();
+
+                // blue dot on the blue diagonal at x corresponding to p (normalized)
+                const px2_blue = left2 + currentP * graphW2;
+                const py2_blue = bottom2 - currentP * graphH2;
+                ctx.fillStyle = '#3498db'; ctx.beginPath(); ctx.arc(px2_blue, py2_blue, 5, 0, Math.PI * 2); ctx.fill();
+            } else {
+                // if odds not displayable, still draw blue diagonal point (based on p)
+                const px2_blue = left2 + currentP * graphW2;
+                const py2_blue = bottom2 - currentP * graphH2;
+                ctx.fillStyle = '#3498db'; ctx.beginPath(); ctx.arc(px2_blue, py2_blue, 5, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // titles
+            ctx.fillStyle = '#000'; ctx.font = '13px Arial'; ctx.textAlign = 'center';
+            ctx.fillText('Left: p (0–1) — blue = p, red = odds scaled', (left1 + right1) / 2, bottom1 + 40);
+            ctx.fillText('Right: odds (0–' + MAX_ODDS + ') → p = o/(1+o) (green)', (left2 + right2) / 2, bottom2 + 40);
+            ctx.save(); ctx.translate(12, (top1 + bottom1) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('Probability', 0, 0); ctx.restore();
+        }
+
+        pSlider.addEventListener('input', update);
+        update();
+    </script>
+</body>
+</html>
